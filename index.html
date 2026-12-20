@@ -30,7 +30,7 @@
     h1, h2, h3 { margin-top: 0; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
-    input, textarea, button {
+    input, button {
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155;
       background: #0f172a; color: var(--text); font-size: 15px; margin-bottom: 10px;
     }
@@ -90,8 +90,8 @@
     <div class="card">
       <h2>Host an Auction</h2>
       <p style="color:var(--muted)">Create your custom item lineup, open a room, and run the gavel live.</p>
-      <input id="hostName" placeholder="Your Auctioneer Name (e.g., Host)" value="Auctioneer" />
-      <button onclick="startHosting()">Create Auction Room</button>
+      <input id="hostName" placeholder="Your Auctioneer Name" value="Auctioneer" />
+      <button id="createBtn" onclick="startHosting()">Create Auction Room</button>
     </div>
 
     <div class="card">
@@ -99,7 +99,7 @@
       <p style="color:var(--muted)">Enter the Room Code from your friend. You get <strong>∞ Infinite Money</strong>!</p>
       <input id="joinName" placeholder="Your Display Name" />
       <input id="joinCode" placeholder="Enter Room Code (e.g., AUC-4821)" style="text-transform:uppercase;" />
-      <button class="btn-success" onclick="joinRoom()">Join Live Auction</button>
+      <button id="joinBtn" class="btn-success" onclick="joinRoom()">Join Live Auction</button>
     </div>
   </div>
 
@@ -204,7 +204,6 @@
     sold: []
   };
 
-  // Auto-fill room code if opened via ?room= link
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get("room")) {
     document.getElementById("joinCode").value = urlParams.get("room").toUpperCase();
@@ -224,8 +223,14 @@
     });
   }
 
-  // --- HOST LOGIC ---
   function startHosting() {
+    if (typeof Peer === "undefined") {
+      return alert("Multiplayer library failed to load. Check your internet connection and refresh.");
+    }
+    const btn = document.getElementById("createBtn");
+    btn.disabled = true;
+    btn.textContent = "Creating Room...";
+
     myName = document.getElementById("hostName").value.trim() || "Auctioneer";
     roomCode = "AUC-" + Math.floor(1000 + Math.random() * 9000);
     isHost = true;
@@ -250,14 +255,18 @@
         }
         if (data.type === "BID") {
           handleIncomingBid(data.name, Number(data.amount));
-        }
-      });
-      conn.on("close", () => {
-        connections = connections.filter(c => c !== conn);
-        broadcastState();
-      });
-    });
-peer.on("error", err => alert("Connection error: " + err.message));
+}
+});
+conn.on("close", () => {
+connections = connections.filter(c => c !== conn);
+broadcastState();
+});
+});
+peer.on("error", err => {
+btn.disabled = false;
+btn.textContent = "Create Auction Room";
+alert("Connection error: " + err.message);
+});
 }
 function addItemToQueue() {
 const title = document.getElementById("itemTitle").value.trim();
@@ -306,11 +315,16 @@ state.sold.unshift(summary);
 addLog(🔨 SOLD! ${summary});
 broadcastState();
 }
-// --- BIDDER LOGIC ---
 function joinRoom() {
+if (typeof Peer === "undefined") {
+return alert("Multiplayer library failed to load. Refresh and try again.");
+}
 myName = document.getElementById("joinName").value.trim();
 roomCode = document.getElementById("joinCode").value.trim().toUpperCase();
 if (!myName || !roomCode) return alert("Enter both your name and the room code!");
+const btn = document.getElementById("joinBtn");
+btn.disabled = true;
+btn.textContent = "Connecting...";
 peer = new Peer();
 peer.on("open", () => {
 hostConn = peer.connect(roomCode);
@@ -329,7 +343,11 @@ render();
 });
 hostConn.on("close", () => alert("Host disconnected!"));
 });
-peer.on("error", () => alert("Could not find room. Check the Room Code!"));
+peer.on("error", () => {
+btn.disabled = false;
+btn.textContent = "Join Live Auction";
+alert("Could not find room. Check the Room Code!");
+});
 }
 function sendBid(amount) {
 if (isHost) {
@@ -339,8 +357,7 @@ hostConn.send({ type: "BID", name: myName, amount });
 }
 }
 function placeIncrement(add) {
-const base = state.highestBidder.startsWith("None") ? state.currentBid : state.currentBid;
-sendBid(base + add);
+sendBid(state.currentBid + add);
 }
 function placeCustomBid() {
 const val = Number(document.getElementById("customBidInput").value);
@@ -354,7 +371,6 @@ const url = ${window.location.origin}${window.location.pathname}?room=${roomCode
 navigator.clipboard.writeText(url);
 alert("Invite link copied! Send it to your friends.");
 }
-// --- UI RENDER ---
 function render() {
 if (isHost) {
 document.getElementById("playerCount").textContent = ${connections.length + 1} Connected;
@@ -380,4 +396,3 @@ imgEl.classList.add("hidden");
 document.getElementById("bidLog").innerHTML = state.logs.map(l => <div>${l}</div>).join("");
 document.getElementById("soldLog").innerHTML = state.sold.map(s => <div>🏆 ${s}</div>).join("");
 }
-
