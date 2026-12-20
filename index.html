@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Friend Auction Simulator</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; padding: 20px;
+    }
+    .container { width: 100%; max-width: 900px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 20px;
+      margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+    input, textarea, button {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155;
+      background: #0f172a; color: var(--text); font-size: 15px; margin-bottom: 10px;
+    }
+    button {
+      background: var(--accent); border: none; font-weight: 600; cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-success { background: var(--success); }
+    .btn-success:hover { background: #059669; }
+    .btn-warning { background: var(--warning); color: #000; }
+    .btn-danger { background: var(--danger); }
+    .hidden { display: none !important; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: #334155; font-size: 13px; font-weight: 600;
+    }
+    .room-banner {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; background: #0f172a; padding: 12px 16px;
+      border-radius: 8px; border: 1px solid #334155; margin-bottom: 16px;
+    }
+    .item-box {
+      text-align: center; padding: 24px; background: #0f172a;
+      border-radius: 12px; border: 2px solid #334155; margin-bottom: 16px;
+    }
+    .item-box img {
+      max-width: 100%; max-height: 220px; border-radius: 8px; margin-bottom: 12px;
+      object-fit: contain;
+    }
+    .price-display {
+      font-size: 42px; font-weight: 800; color: var(--success); margin: 10px 0;
+    }
+    .quick-bids { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .log {
+      max-height: 220px; overflow-y: auto; background: #0f172a;
+      padding: 12px; border-radius: 8px; font-size: 14px;
+    }
+    .log div { padding: 4px 0; border-bottom: 1px solid #1e293b; }
+    .queue-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; background: #0f172a; border-radius: 8px; margin-bottom: 6px;
+    }
+    .status-pill {
+      padding: 6px 14px; border-radius: 8px; font-weight: 700;
+      display: inline-block; margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🔨 Live Friend Auction House</h1>
+
+  <!-- LANDING SCREEN -->
+  <div id="landingView" class="grid">
+    <div class="card">
+      <h2>Host an Auction</h2>
+      <p style="color:var(--muted)">Create your custom item lineup, open a room, and run the gavel live.</p>
+      <input id="hostName" placeholder="Your Auctioneer Name (e.g., Host)" value="Auctioneer" />
+      <button onclick="startHosting()">Create Auction Room</button>
+    </div>
+
+    <div class="card">
+      <h2>Join an Auction</h2>
+      <p style="color:var(--muted)">Enter the Room Code from your friend. You get <strong>∞ Infinite Money</strong>!</p>
+      <input id="joinName" placeholder="Your Display Name" />
+      <input id="joinCode" placeholder="Enter Room Code (e.g., AUC-4821)" style="text-transform:uppercase;" />
+      <button class="btn-success" onclick="joinRoom()">Join Live Auction</button>
+    </div>
+  </div>
+
+  <!-- ACTIVE AUCTION ROOM -->
+  <div id="roomView" class="hidden">
+    <div class="room-banner">
+      <div>
+        <strong>Room Code:</strong> <span id="displayRoomCode" class="badge" style="font-size:16px;color:#38bdf8;">...</span>
+        <button onclick="copyInvite()" style="width:auto;padding:5px 10px;margin:0 0 0 8px;font-size:13px;">Copy Link</button>
+      </div>
+      <div>
+        <span class="badge">Budget: ∞ Unlimited</span>
+        <span class="badge" id="playerCount">1 Connected</span>
+      </div>
+    </div>
+
+    <!-- HOST AUCTION MAKER UI -->
+    <div id="hostBuilder" class="card hidden">
+      <h3>🛠️ Auction Maker — Add Items to Lineup</h3>
+      <div class="grid">
+        <div>
+          <input id="itemTitle" placeholder="Item Name (e.g., Golden Spoon)" />
+          <input id="itemStart" type="number" placeholder="Starting Bid ($)" value="100" />
+        </div>
+        <div>
+          <input id="itemImg" placeholder="Image URL (optional)" />
+          <input id="itemDesc" placeholder="Short description (optional)" />
+        </div>
+      </div>
+      <button onclick="addItemToQueue()">+ Add Item to Auction Queue</button>
+      <div id="queueList" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- LIVE STAGE -->
+    <div class="grid">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3>Live Lot</h3>
+          <span id="stageStatus" class="status-pill" style="background:#334155;">WAITING FOR HOST</span>
+        </div>
+
+        <div class="item-box">
+          <img id="liveImg" class="hidden" src="" alt="Lot Image" />
+          <h2 id="liveTitle">No Active Item</h2>
+          <p id="liveDesc" style="color:var(--muted);margin:0;">Waiting for the auctioneer to put an item on the block...</p>
+          <div class="price-display" id="livePrice">$0</div>
+          <div>Highest Bidder: <strong id="liveLeader" style="color:#38bdf8;">None</strong></div>
+        </div>
+
+        <!-- BIDDER CONTROLS -->
+        <div id="bidderControls">
+          <div class="quick-bids">
+            <button onclick="placeIncrement(10)">+$10</button>
+            <button onclick="placeIncrement(100)">+$100</button>
+            <button onclick="placeIncrement(1000)">+$1,000</button>
+            <button onclick="placeIncrement(10000)">+$10k</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <input id="customBidInput" type="number" placeholder="Custom amount ($)" style="margin:0;" />
+            <button class="btn-success" onclick="placeCustomBid()" style="width:140px;margin:0;">Bid</button>
+          </div>
+        </div>
+
+        <!-- HOST GAVEL CONTROLS -->
+        <div id="hostControls" class="hidden" style="margin-top:14px;border-top:1px solid #334155;padding-top:14px;">
+          <h4>Auctioneer Gavel Controls</h4>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <button class="btn-warning" onclick="setCallout('GOING ONCE! ⚠️')">Going Once</button>
+            <button class="btn-warning" onclick="setCallout('GOING TWICE! 🔥')">Going Twice</button>
+            <button class="btn-danger" onclick="markSold()">🔨 SOLD!</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE FEED & WINNERS -->
+      <div class="card">
+        <h3>📜 Live Bidding Log</h3>
+        <div id="bidLog" class="log"></div>
+
+        <h3 style="margin-top:18px;">🏆 Won Items</h3>
+        <div id="soldLog" class="log" style="max-height:160px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let peer = null;
+  let isHost = false;
+  let myName = "";
+  let roomCode = "";
+  let connections = [];
+  let hostConn = null;
+
+  let state = {
+    queue: [],
+    currentItem: null,
+    currentBid: 0,
+    highestBidder: "None",
+    status: "WAITING",
+    logs: [],
+    sold: []
+  };
+
+  // Auto-fill room code if opened via ?room= link
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("room")) {
+    document.getElementById("joinCode").value = urlParams.get("room").toUpperCase();
+  }
+
+  function addLog(msg) {
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    state.logs.unshift(`[${time}] ${msg}`);
+    if (state.logs.length > 50) state.logs.pop();
+  }
+
+  function broadcastState() {
+    if (!isHost) return;
+    render();
+    connections.forEach(conn => {
+      if (conn.open) conn.send({ type: "STATE", state, count: connections.length + 1 });
+    });
+  }
+
+  // --- HOST LOGIC ---
+  function startHosting() {
+    myName = document.getElementById("hostName").value.trim() || "Auctioneer";
+    roomCode = "AUC-" + Math.floor(1000 + Math.random() * 9000);
+    isHost = true;
+
+    peer = new Peer(roomCode);
+    peer.on("open", () => {
+      document.getElementById("landingView").classList.add("hidden");
+      document.getElementById("roomView").classList.remove("hidden");
+      document.getElementById("hostBuilder").classList.remove("hidden");
+      document.getElementById("hostControls").classList.remove("hidden");
+      document.getElementById("displayRoomCode").textContent = roomCode;
+      addLog(`${myName} opened the auction room.`);
+      broadcastState();
+    });
+
+    peer.on("connection", conn => {
+      connections.push(conn);
+      conn.on("data", data => {
+        if (data.type === "JOIN") {
+          addLog(`${data.name} joined with ∞ infinite money!`);
+          broadcastState();
+        }
+        if (data.type === "BID") {
+          handleIncomingBid(data.name, Number(data.amount));
+        }
+      });
+      conn.on("close", () => {
+        connections = connections.filter(c => c !== conn);
+        broadcastState();
+      });
+    });
+peer.on("error", err => alert("Connection error: " + err.message));
+}
+function addItemToQueue() {
+const title = document.getElementById("itemTitle").value.trim();
+const startBid = Number(document.getElementById("itemStart").value) || 0;
+const img = document.getElementById("itemImg").value.trim();
+const desc = document.getElementById("itemDesc").value.trim();
+if (!title) return alert("Enter an item name!");
+state.queue.push({ id: Date.now(), title, startBid, img, desc });
+document.getElementById("itemTitle").value = "";
+document.getElementById("itemImg").value = "";
+document.getElementById("itemDesc").value = "";
+broadcastState();
+}
+function launchItem(index) {
+const item = state.queue.splice(index, 1)[0];
+state.currentItem = item;
+state.currentBid = item.startBid;
+state.highestBidder = "None (Starting Bid)";
+state.status = "LIVE BIDDING";
+addLog(NOW UP: "${item.title}" starting at $${item.startBid.toLocaleString()});
+broadcastState();
+}
+function handleIncomingBid(bidderName, amount) {
+if (!state.currentItem || state.status === "SOLD") return;
+const minRequired = state.highestBidder.startsWith("None") ? state.currentBid : state.currentBid + 1;
+if (amount >= minRequired) {
+state.currentBid = amount;
+state.highestBidder = bidderName;
+if (state.status.startsWith("GOING")) state.status = "LIVE BIDDING";
+addLog(💰 ${bidderName} bid $${amount.toLocaleString()}!);
+broadcastState();
+}
+}
+function setCallout(label) {
+if (!state.currentItem) return;
+state.status = label;
+addLog(📢 Auctioneer: ${label});
+broadcastState();
+}
+function markSold() {
+if (!state.currentItem) return;
+state.status = "SOLD";
+const winner = state.highestBidder.startsWith("None") ? "Unsold" : state.highestBidder;
+const summary = ${state.currentItem.title} — ${winner} ($${state.currentBid.toLocaleString()});
+state.sold.unshift(summary);
+addLog(🔨 SOLD! ${summary});
+broadcastState();
+}
+// --- BIDDER LOGIC ---
+function joinRoom() {
+myName = document.getElementById("joinName").value.trim();
+roomCode = document.getElementById("joinCode").value.trim().toUpperCase();
+if (!myName || !roomCode) return alert("Enter both your name and the room code!");
+peer = new Peer();
+peer.on("open", () => {
+hostConn = peer.connect(roomCode);
+hostConn.on("open", () => {
+document.getElementById("landingView").classList.add("hidden");
+document.getElementById("roomView").classList.remove("hidden");
+document.getElementById("displayRoomCode").textContent = roomCode;
+hostConn.send({ type: "JOIN", name: myName });
+});
+hostConn.on("data", data => {
+if (data.type === "STATE") {
+state = data.state;
+document.getElementById("playerCount").textContent = ${data.count} Connected;
+render();
+}
+});
+hostConn.on("close", () => alert("Host disconnected!"));
+});
+peer.on("error", () => alert("Could not find room. Check the Room Code!"));
+}
+function sendBid(amount) {
+if (isHost) {
+handleIncomingBid(myName, amount);
+} else if (hostConn && hostConn.open) {
+hostConn.send({ type: "BID", name: myName, amount });
+}
+}
+function placeIncrement(add) {
+const base = state.highestBidder.startsWith("None") ? state.currentBid : state.currentBid;
+sendBid(base + add);
+}
+function placeCustomBid() {
+const val = Number(document.getElementById("customBidInput").value);
+if (val > 0) {
+sendBid(val);
+document.getElementById("customBidInput").value = "";
+}
+}
+function copyInvite() {
+const url = ${window.location.origin}${window.location.pathname}?room=${roomCode};
+navigator.clipboard.writeText(url);
+alert("Invite link copied! Send it to your friends.");
+}
+// --- UI RENDER ---
+function render() {
+if (isHost) {
+document.getElementById("playerCount").textContent = ${connections.length + 1} Connected;
+const qDiv = document.getElementById("queueList");
+qDiv.innerHTML = state.queue.length === 0
+? <div style="color:var(--muted);font-size:14px;">Queue is empty. Add items above!</div>
+: state.queue.map((item, idx) => <div class="queue-item"> <span><strong>${item.title}</strong> (Start: $${item.startBid.toLocaleString()})</span> <button class="btn-success" style="width:auto;margin:0;padding:6px 12px;" onclick="launchItem(${idx})">Start Lot ▶</button> </div>).join("");
+}
+document.getElementById("stageStatus").textContent = state.status;
+if (state.currentItem) {
+document.getElementById("liveTitle").textContent = state.currentItem.title;
+document.getElementById("liveDesc").textContent = state.currentItem.desc || "";
+document.getElementById("livePrice").textContent = $${state.currentBid.toLocaleString()};
+document.getElementById("liveLeader").textContent = state.highestBidder;
+const imgEl = document.getElementById("liveImg");
+if (state.currentItem.img) {
+imgEl.src = state.currentItem.img;
+imgEl.classList.remove("hidden");
+} else {
+imgEl.classList.add("hidden");
+}
+}
+document.getElementById("bidLog").innerHTML = state.logs.map(l => <div>${l}</div>).join("");
+document.getElementById("soldLog").innerHTML = state.sold.map(s => <div>🏆 ${s}</div>).join("");
+}
+
